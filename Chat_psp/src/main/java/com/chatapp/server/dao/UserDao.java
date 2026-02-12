@@ -1,7 +1,6 @@
 package com.chatapp.server.dao;
 
 import com.chatapp.server.Db;
-
 import java.sql.*;
 
 public class UserDao {
@@ -15,6 +14,18 @@ public class UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return null;
                 return new UserRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4));
+            }
+        }
+    }
+
+    // --- NUEVO MÉTODO PARA SACAR EL NOMBRE ---
+    public String findNameById(long id) throws SQLException {
+        try (Connection c = Db.get();
+             PreparedStatement ps = c.prepareStatement("SELECT username FROM users WHERE id=?")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getString(1);
+                return "Desconocido";
             }
         }
     }

@@ -46,11 +46,18 @@ public class MessageDao {
             try (ResultSet rs = ps.executeQuery()) {
                 List<MsgRow> out = new ArrayList<>();
                 while (rs.next()) {
+                    // CORRECCIÓN AQUÍ: Lectura segura de Long que puede ser nulo
+                    long toUserVal = rs.getLong(3);
+                    Long toUser = rs.wasNull() ? null : toUserVal;
+
+                    long groupIdVal = rs.getLong(4);
+                    Long groupId = rs.wasNull() ? null : groupIdVal;
+
                     out.add(new MsgRow(
                             rs.getString(1),
                             rs.getLong(2),
-                            (Long)rs.getObject(3),
-                            (Long)rs.getObject(4),
+                            toUser,   // Usamos la variable segura
+                            groupId,  // Usamos la variable segura
                             rs.getString(5),
                             rs.getLong(6)
                     ));
@@ -74,11 +81,18 @@ public class MessageDao {
             try (ResultSet rs = ps.executeQuery()) {
                 List<MsgRow> out = new ArrayList<>();
                 while (rs.next()) {
+                    // CORRECCIÓN AQUÍ TAMBIÉN
+                    long toUserVal = rs.getLong(3);
+                    Long toUser = rs.wasNull() ? null : toUserVal;
+
+                    long groupIdVal = rs.getLong(4);
+                    Long grpId = rs.wasNull() ? null : groupIdVal;
+
                     out.add(new MsgRow(
                             rs.getString(1),
                             rs.getLong(2),
-                            (Long)rs.getObject(3),
-                            (Long)rs.getObject(4),
+                            toUser,
+                            grpId,
                             rs.getString(5),
                             rs.getLong(6)
                     ));

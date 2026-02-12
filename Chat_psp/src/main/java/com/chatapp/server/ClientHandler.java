@@ -45,7 +45,7 @@ public class ClientHandler implements Runnable {
             }
         } catch (Exception e) {
             e.printStackTrace();
-       } finally {
+        } finally {
             if (userId != null) presence.setOffline(userId);
         }
     }
@@ -64,8 +64,6 @@ public class ClientHandler implements Runnable {
                 this.userId = id;
                 presence.setOnline(id, this);
                 sendOk(Map.of("id", String.valueOf(id), "u", u));
-
-                // push inicial: contactos + presencia actual + grupos
                 pushContacts();
                 pushGroups();
             }
@@ -96,7 +94,6 @@ public class ClientHandler implements Runnable {
                         groups.addMember(userId, gid, kv.get("u"));
                         sendOk(Map.of());
                         pushGroups();
-                        // si el añadido está online, refrescarle grupos
                         var u = userDao.findByUsername(kv.get("u"));
                         if (u != null && presence.isOnline(u.id())) presence.getHandler(u.id()).pushGroups();
                     }
@@ -108,13 +105,29 @@ public class ClientHandler implements Runnable {
                     }
                     case Protocol.LIST_GROUPS -> { pushGroups(); sendOk(Map.of()); }
 
+                    // --- NUEVO: OBTENER MIEMBROS ---
+                    case Protocol.GET_MEMBERS -> {
+                        long gid = Long.parseLong(kv.get("gid"));
+                        var list = groups.members(gid); // Lista de IDs
+                        StringBuilder sb = new StringBuilder();
+                        boolean first = true;
+                        for(Long uid : list) {
+                            if(!first) sb.append(",");
+                            first = false;
+                            String name = userDao.findNameById(uid);
+                            sb.append(uid).append(":").append(name);
+                        }
+                        // Enviamos MEMBERS|gid=123;items=1:pepe,2:juan
+                        sendLine(Wire.pack(Protocol.MEMBERS, Map.of("gid", String.valueOf(gid), "items", sb.toString())));
+                        sendOk(Map.of());
+                    }
+                    // --------------------------------
+
                     case Protocol.SEND_DM -> {
                         long to = Long.parseLong(kv.get("to"));
                         String body = kv.get("body");
                         chat.saveDm(userId, to, body);
                         sendOk(Map.of());
-
-                        // push al receptor si está online
                         ClientHandler target = presence.getHandler(to);
                         if (target != null) target.sendIncomingDm(userId, body);
                     }
@@ -123,8 +136,6 @@ public class ClientHandler implements Runnable {
                         String body = kv.get("body");
                         chat.saveGroup(userId, gid, body);
                         sendOk(Map.of());
-
-                        // push a miembros online
                         for (Long mid : groups.members(gid)) {
                             ClientHandler h = presence.getHandler(mid);
                             if (h != null) h.sendIncomingGroup(gid, userId, body);
@@ -185,7 +196,6 @@ public class ClientHandler implements Runnable {
 
     private void pushContacts() throws Exception {
         var map = contacts.list(userId);
-        // CONTACTS|items=id,username,on|id,username,on...
         StringBuilder items = new StringBuilder();
         boolean first = true;
         for (var e : map.entrySet()) {
@@ -202,7 +212,6 @@ public class ClientHandler implements Runnable {
     public void pushGroups() {
         try {
             var list = groups.listGroups(userId);
-            // GROUPS|items=gid,name,ownerId|...
             StringBuilder items = new StringBuilder();
             boolean first = true;
             for (var g : list) {
@@ -215,7 +224,6 @@ public class ClientHandler implements Runnable {
     }
 
     private void sendHistory(List<com.chatapp.server.dao.MessageDao.MsgRow> list) throws IOException {
-        // HISTORY|items=kind,from,to,group,ts,body|...
         StringBuilder items = new StringBuilder();
         boolean first = true;
         for (var m : list) {
